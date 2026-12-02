@@ -31,13 +31,13 @@ exports.createUser = async (req, res) => {
 
 exports.getAllUsers = async (req, res) => {
     try {
-        const users = await User.find({});
+        const users = await User.find({ role: "user" });
         if(users.length === 0) {
             return res.status(404).json({
                 success: false,
                 message: "No users found",
-           
             })
+            
         }
         return res.status(200).json({
             success: true,
@@ -53,7 +53,7 @@ exports.getAllUsers = async (req, res) => {
     }
 }
 
-exports.blockUser = async (req, res) => {
+exports.updateUserStatus = async (req, res) => {
     try {
         const { id } = req.params;
         const user = await User.findById(id);
@@ -63,20 +63,19 @@ exports.blockUser = async (req, res) => {
                 message: "User not found",
             });
         }
-        if(user.status === false) {
-            return res.status(400).json({
-                success: false,
-                message: "User is already blocked",
-            });
-        }
-        user.status = false;
+        
+        const updateUser = await User.findByIdAndUpdate(
+          id,
+          { status: !user.status },
+          { new: true },
+        );
         await user.save();
         return res.status(200).json({
             success: true,
-            message: "User blocked successfully",
+            message: "User status updated successfully",
         });
     } catch (err) {
-        console.error("Failed to block user:", err);
+        console.error("Failed to update user status:", err);
         return res.status(500).json({
             success: false,
             message: "Internal server error",

@@ -7,6 +7,7 @@ const authRoutes = require("./routes/auth");
 const taskRoutes = require("./routes/task");
 const userRoutes = require("./routes/user");
 const Task = require("./models/tasks");
+require("dotenv").config();
 data.connect();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -68,6 +69,6 @@ app.delete("/deleteTask/:id", async (req, res) => {
   }
 });
 
-app.listen(20000, async () => {
+app.listen(process.env.PORT, async () => {
   console.log("APP is running");
 });
