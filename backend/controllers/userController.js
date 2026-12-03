@@ -1,18 +1,20 @@
 const User = require("../models/user");
-
+const bcrypt = require("bcrypt");
 exports.createUser = async (req, res) => {
   try {
-    const { email, name, password, role } = req.body;
+    const { email, name, password, status, role } = req.body;
     if (!email || !name || !password) {
       return res.status(400).json({
         success: false,
         message: "Please provide all the required fields",
       });
     }
+    const hashedPassword = await bcrypt.hash(password, 10);
     const createUser = await User.create({
       email: email,
       name: name,
-      password: password,
+      password: hashedPassword,
+      status,
       role,
     });
     return res.status(200).json({
@@ -53,34 +55,73 @@ exports.getAllUsers = async (req, res) => {
     }
 }
 
-exports.updateUserStatus = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const user = await User.findById(id);
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found",
-            });
-        }
+// exports.updateUserStatus = async (req, res) => {
+//     try {
+//         const { id } = req.params;
+//         const user = await User.findById(id);
+//         if (!user) {
+//             return res.status(404).json({
+//                 success: false,
+//                 message: "User not found",
+//             });
+//         }
         
-        const updateUser = await User.findByIdAndUpdate(
-          id,
-          { status: !user.status },
-          { new: true },
-        );
-        await user.save();
-        return res.status(200).json({
-            success: true,
-            message: "User status updated successfully",
-        });
-    } catch (err) {
-        console.error("Failed to update user status:", err);
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error",
-        });
+//         const updateUser = await User.findByIdAndUpdate(
+//           id,
+//           { status: !user.status },
+//           { new: true },
+//         );
+//         await user.save();
+//         return res.status(200).json({
+//             success: true,
+//             message: "User status updated successfully",
+//         });
+//     } catch (err) {
+//         console.error("Failed to update user status:", err);
+//         return res.status(500).json({
+//             success: false,
+//             message: "Internal server error",
+//         });
+//     }
+// };
+
+exports.updateUserStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    console.log(id);
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide userId",
+      });
     }
+    
+    const checkUser = await User.findById(id);
+    console.log(checkUser);
+
+    if (!checkUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const updateUser = await User.findByIdAndUpdate(
+      id,
+      { status: !checkUser.status },
+      { new: true },
+    );
+    return res.status(200).json({
+      success: true,
+      message: "User status updated successfully",
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: err,
+    });
+  }
 };
 
 exports.deleteUser = async (req, res) => {

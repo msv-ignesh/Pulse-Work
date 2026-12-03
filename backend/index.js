@@ -3,14 +3,16 @@ const app = express();
 const mongoose = require("mongoose");
 const data = require("./db/db");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const authRoutes = require("./routes/auth");
 const taskRoutes = require("./routes/task");
 const userRoutes = require("./routes/user");
-const Task = require("./models/tasks");
+const Task = require("./models/task");
 require("dotenv").config();
 data.connect();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 app.use(
   cors({
     origin: "*",
@@ -28,7 +30,7 @@ app.get("/", (req, res) => {
 
 app.get("/taskDetails", async (req, res) => {
   try {
-    const details = (await Task.find({}));
+    const details = await Task.find({});
     return res.status(200).json({
       success: true,
       data: details,
@@ -44,7 +46,6 @@ app.get("/taskDetails", async (req, res) => {
 app.delete("/deleteTask/:id", async (req, res) => {
   try {
     const { id } = req.params;
-
 
     const deletedTask = await Task.findByIdAndDelete(id);
 
