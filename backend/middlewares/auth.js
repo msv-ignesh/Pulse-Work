@@ -39,7 +39,7 @@ exports.authAdmin = async (req, res, next) => {
     if (req.user.role !== "admin") {
       return res.status(401).json({
         success: false,
-        message: "This route is only for admin users",
+        message: "This route is only for admins",
       });
     }
     next();
@@ -51,7 +51,7 @@ exports.authAdmin = async (req, res, next) => {
   }
 };
 
-exports.authUsers = async (req, res, next) => {
+exports.authUser = async (req, res, next) => {
   try {
     if (req.user.role !== "user") {
       return res.status(401).json({

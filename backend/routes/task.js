@@ -4,9 +4,12 @@ const {
   getTask,
   deleteTask,
   getAllTaskStats,
-    lastFiveTasks,
+  lastFiveTasks,
+  getTasksByStatus,
+  getTasksByPriority,
+  updateTaskStatus,
 } = require("../controllers/taskController");
-const { auth, authAdmin } = require("../middlewares/auth");
+const { auth, authAdmin, authUser } = require("../middlewares/auth");
 const router = express.Router();
 
 router.post("/createTask", auth, authAdmin, createTask);
@@ -14,5 +17,7 @@ router.get("/getAllTasks", auth, getTask);
 router.delete("/deleteTask", auth, authAdmin, deleteTask);
 router.get("/getAllTaskStats", auth, getAllTaskStats);
 router.get("/getRecentTasks", auth, lastFiveTasks);
-router.get("/status/:status", auth);
+router.get("/status/:status", auth, getTasksByStatus);
+router.get("/priority/:priority", auth, getTasksByPriority);
+router.put("/updateTaskStatus/:id", auth, authUser, updateTaskStatus);
 module.exports = router;

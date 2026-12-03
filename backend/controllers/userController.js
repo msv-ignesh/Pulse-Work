@@ -55,36 +55,6 @@ exports.getAllUsers = async (req, res) => {
     }
 }
 
-// exports.updateUserStatus = async (req, res) => {
-//     try {
-//         const { id } = req.params;
-//         const user = await User.findById(id);
-//         if (!user) {
-//             return res.status(404).json({
-//                 success: false,
-//                 message: "User not found",
-//             });
-//         }
-        
-//         const updateUser = await User.findByIdAndUpdate(
-//           id,
-//           { status: !user.status },
-//           { new: true },
-//         );
-//         await user.save();
-//         return res.status(200).json({
-//             success: true,
-//             message: "User status updated successfully",
-//         });
-//     } catch (err) {
-//         console.error("Failed to update user status:", err);
-//         return res.status(500).json({
-//             success: false,
-//             message: "Internal server error",
-//         });
-//     }
-// };
-
 exports.updateUserStatus = async (req, res) => {
   try {
     const { id } = req.params;
@@ -97,7 +67,6 @@ exports.updateUserStatus = async (req, res) => {
     }
     
     const checkUser = await User.findById(id);
-    console.log(checkUser);
 
     if (!checkUser) {
       return res.status(404).json({
@@ -123,6 +92,26 @@ exports.updateUserStatus = async (req, res) => {
     });
   }
 };
+
+exports.updateUserName = async (req, res) => {
+  try {
+    const user = req.user;
+    const { name } = req.body;
+    user.name = name;
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: "Your name updated successfully",
+    });
+  }
+  catch (err) {
+    console.error("Failed to update user name:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+}
 
 exports.deleteUser = async (req, res) => {
     try {
