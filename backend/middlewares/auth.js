@@ -23,6 +23,12 @@ exports.auth = async (req, res, next) => {
         message: "No user found",
       });
     }
+    if (user.role === "admin" && user.approvalStatus !== "approved") {
+      return res.status(403).json({
+        success: false,
+        message: "Admin account is not approved",
+      });
+    }
     req.user = user;
     next();
   } catch (err) {
@@ -66,4 +72,14 @@ exports.authUser = async (req, res, next) => {
       message: err.message,
     });
   }
+};
+
+exports.authSuperAdmin = (req, res, next) => {
+  if (req.user?.role !== "admin" || !req.user.isSuperAdmin) {
+    return res.status(403).json({
+      success: false,
+      message: "Only the first admin can manage admin requests",
+    });
+  }
+  next();
 };

@@ -49,7 +49,6 @@ exports.createTask = async (req, res) => {
 exports.getTask = async (req, res) => {
   try {
     let checkUser = req.user.role;
-    console.log("Check entry");
     let getAllTasks;
     if (checkUser === "admin") {
       getAllTasks = await Task.find({ assignedBy: req.user._id })
@@ -75,8 +74,7 @@ exports.getTask = async (req, res) => {
 
 exports.deleteTask = async (req, res) => {
   try {
-    console.log("Check function");
-    const { id } = req.body;
+    const { id } = req.params;
     
     const deleteTask = await Task.findOneAndDelete({_id: id, assignedBy: req.user._id});
     if (!deleteTask) {
@@ -103,17 +101,17 @@ exports.getAllTaskStats = async (req, res) => {
     let totalPendingTasks;
     let totalInProgressTasks;
     let totalCompletedTasks;
-    if (req.user.id === "admin") {
+    if (req.user.role === "admin") {
       [
         totalTasks,
         totalPendingTasks,
         totalInProgressTasks,
         totalCompletedTasks,
       ] = await Promise.all([
-        Task.countDocuments({ assignedBy: req.user.id }),
-        Task.countDocuments({ assignedBy: req.user.id, status: "pending" }),
-        Task.countDocuments({ assignedBy: req.user.id, status: "in-progress" }),
-        Task.countDocuments({ assignedBy: req.user.id, status: "completed" }),
+        Task.countDocuments({ assignedBy: req.user._id }),
+        Task.countDocuments({ assignedBy: req.user._id, status: "pending" }),
+        Task.countDocuments({ assignedBy: req.user._id, status: "in-progress" }),
+        Task.countDocuments({ assignedBy: req.user._id, status: "completed" }),
       ]);
     } else {
       [
@@ -122,19 +120,20 @@ exports.getAllTaskStats = async (req, res) => {
         totalInProgressTasks,
         totalCompletedTasks,
       ] = await Promise.all([
-        Task.countDocuments({ assignedTo: req.user.id }),
-        Task.countDocuments({ assignedTo: req.user.id, status: "pending" }),
-        Task.countDocuments({ assignedTo: req.user.id, status: "in-progress" }),
-        Task.countDocuments({ assignedTo: req.user.id, status: "completed" }),
+        Task.countDocuments({ assignedTo: req.user._id }),
+        Task.countDocuments({ assignedTo: req.user._id, status: "pending" }),
+        Task.countDocuments({ assignedTo: req.user._id, status: "in-progress" }),
+        Task.countDocuments({ assignedTo: req.user._id, status: "completed" }),
       ]);
     }
     return res.status(200).json({
       success: true,
       data: {
-        totalTasks,
-        totalPendingTasks,
-        totalInProgressTasks,
-        totalCompletedTasks,
+        total: totalTasks,
+        pending: totalPendingTasks,
+        inProgress: totalInProgressTasks,
+        completed: totalCompletedTasks,
+        role: req.user.role,
       },
       message: "Task stats fetched successfully",
     });
@@ -252,7 +251,7 @@ exports.updateTaskStatus = async (req, res) => {
           "Invalid status value. Allowed values are 'pending', 'in-progress', or 'completed'.",
       });
     }
-    const task = await Task.findById({ _id: id, assignedTo: req.user._id });
+    const task = await Task.findOne({ _id: id, assignedTo: req.user._id });
     if (!task) {
       return res.status(404).json({
         success: false,
