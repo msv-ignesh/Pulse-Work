@@ -70,7 +70,11 @@ export default function AdminRequests() {
                 <Muted>{request.email}</Muted>
                 {request.createdAt && (
                   <Muted>
-                    Requested {new Date(request.createdAt).toLocaleDateString()}
+                    Requested {new Date(request.createdAt).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })} IST
                   </Muted>
                 )}
               </div>
