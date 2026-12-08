@@ -16,6 +16,7 @@ import {
   Nav,
   NavItem,
   Main,
+  UserPill,
 } from "./styles";
 import {
   LayoutDashboard,
@@ -85,24 +86,27 @@ function LayoutShell({ user, children }) {
   return (
     <Shell>
       <Topbar>
-        <Brand>
+        <Brand style={{ color: "#5A3E2B" }}>
           Pulse<span>Works</span>
         </Brand>
-        <div>
-          {user.name} · {user.role === "admin" ? "Admin" : "User"}{" "}
-          <button onClick={logout} style={{ marginLeft: 12 }}>
-            Logout
+        <UserPill>
+          <div className="avatar" aria-hidden="true">{user.name?.slice(0, 1).toUpperCase()}</div>
+          <div className="user-meta"><span className="user-name">{user.name}</span><span className="user-role">{user.role}</span></div>
+          <button onClick={logout} style={{ marginLeft: 12}}>
+            Log out
           </button>
-        </div>
+        </UserPill>
       </Topbar>
       <Layout>
         <Sidebar>
+          <div className="nav-caption">Workspace</div>
           <Nav>
             {links.map(([path, label, Icon]) => (
               <NavItem
                 key={path}
                 className={loc.pathname === path ? "active" : ""}
                 onClick={() => nav(path)}
+                title={label}
               >
                 <Icon size={18} />
                 <span className="label">{label}</span>
@@ -162,22 +166,8 @@ export default function App() {
             </Protected>
           }
         />
-        <Route
-          path="/analytics"
-          element={
-            <Protected>
-              <Analytics />
-            </Protected>
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <Protected>
-              <SettingsPage />
-            </Protected>
-          }
-        />
+        <Route path="/analytics" element={<Protected><Analytics /></Protected>}/>
+        <Route path="/settings" element={<Protected><SettingsPage /></Protected>}/>
       </Routes>
     </>
   );

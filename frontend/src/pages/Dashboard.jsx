@@ -9,9 +9,6 @@ import {
   Card,
   StatNumber,
   Button,
-  TaskGrid,
-  Empty,
-  Badge,
 } from "../styles";
 export default function Dashboard() {
   const [data, setData] = useState(null);
