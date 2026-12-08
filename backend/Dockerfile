@@ -1,4 +1,11 @@
-FROM node:22-alpin AS deps
+FROM node:22-alpine
 
 WORKDIR /app
+
 COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+COPY . .
+
+EXPOSE 20000
+CMD ["npm", "start"]

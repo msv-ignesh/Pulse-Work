@@ -1,0 +1,23 @@
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "20000:20000"
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE: mongodb://host.docker.internal:27017/pulseWork
+      PORT: 20000
+      FRONTEND_ORIGIN: http://localhost:3000
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API: http://localhost:20000/api/v1
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
