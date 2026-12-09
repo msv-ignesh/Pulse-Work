@@ -1,29 +1,22 @@
-const mongoose = require("mongoose");
+const { Pool } = require("pg");
 require("dotenv").config();
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_SSL === "false" ? false : { rejectUnauthorized: false },
+  max: Number(process.env.DATABASE_POOL_SIZE || 10),
+});
+
+pool.on("error", (error) => console.error("Unexpected database error:", error));
+
+exports.query = (text, params) => pool.query(text, params);
 exports.connect = async () => {
   try {
-    await mongoose.connect(process.env.DATABASE);
-    const User = require("../models/user");
-    await User.updateMany(
-      { role: "admin", approvalStatus: { $exists: false } },
-      { $set: { approvalStatus: "approved" } },
-    );
-    const superAdminExists = await User.exists({ isSuperAdmin: true });
-    if (!superAdminExists) {
-      const firstAdmin = await User.findOne({
-        role: "admin",
-        approvalStatus: "approved",
-      }).sort({ _id: 1 });
-      if (firstAdmin) {
-        firstAdmin.isSuperAdmin = true;
-        firstAdmin.approvalStatus = "approved";
-        firstAdmin.status = true;
-        await firstAdmin.save();
-      }
-    }
-    console.log("Connection is successful");
-  } catch (e) {
-    console.error("Database connection failed:", e);
-    throw e;
+    await pool.query("SELECT 1");
+    console.log("Supabase Postgres connection is successful");
+  } catch (error) {
+    console.error("Database connection failed:", error);
+    throw error;
   }
 };
+exports.close = () => pool.end();

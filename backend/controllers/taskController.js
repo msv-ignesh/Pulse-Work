@@ -1,274 +1,84 @@
-const User = require("../models/user");
-const Task = require("../models/task");
+const db = require("../db/db");
+
+const taskSelect = `t.id AS "_id", t.title, t.description, t.priority, t.status, t.created_at AS "createdAt", t.updated_at AS "updatedAt",
+  CASE WHEN assignee.id IS NULL THEN NULL ELSE json_build_object('id', assignee.id, '_id', assignee.id, 'name', assignee.name, 'email', assignee.email) END AS "assignedTo",
+  CASE WHEN creator.id IS NULL THEN NULL ELSE json_build_object('id', creator.id, '_id', creator.id, 'name', creator.name, 'email', creator.email) END AS "assignedBy"`;
+const taskJoins = "FROM tasks t LEFT JOIN users assignee ON assignee.id = t.assigned_to LEFT JOIN users creator ON creator.id = t.assigned_by";
+const taskScope = (user) => user.role === "admin" ? ["t.assigned_by", user.id] : ["t.assigned_to", user.id];
+
 exports.createTask = async (req, res) => {
   try {
     const { title, description, priority, assignedTo } = req.body;
-    if (!title || !description || !priority || !assignedTo) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide all the required fields",
-      });
-    }
-    const checkUser = await User.findById(assignedTo);
-    if (!checkUser) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-    if (checkUser.status === false) {
-      return res.status(400).json({
-        success: false,
-        message: "User is inactive",
-      });
-    }
-    const createTask = await Task.create({
-      title: title,
-      description: description,
-      priority: priority,
-      assignedTo: checkUser._id,
-      assignedBy: req.user._id
-    });
-    await createTask.populate([
-      { path: "assignedTo", select: "name email" },
-      { path: "assignedBy", select: "name email" },
-    ]);
-    return res.status(200).json({
-      success: true,
-      message: "Task created successfully",
-      data: createTask,
-    });
+    if (!title || !description || !priority || !assignedTo) return res.status(400).json({ success: false, message: "Please provide all the required fields" });
+    if (!["low", "medium", "high"].includes(priority)) return res.status(400).json({ success: false, message: "Invalid priority" });
+    const { rows: users } = await db.query("SELECT id, status FROM users WHERE id = $1 AND role = 'user'", [assignedTo]);
+    if (!users[0]) return res.status(404).json({ success: false, message: "User not found" });
+    if (!users[0].status) return res.status(400).json({ success: false, message: "User is inactive" });
+    const { rows } = await db.query(`WITH inserted AS (INSERT INTO tasks (title, description, priority, assigned_to, assigned_by) VALUES ($1, $2, $3, $4, $5) RETURNING *) SELECT t.id AS "_id", t.title, t.description, t.priority, t.status, t.created_at AS "createdAt", t.updated_at AS "updatedAt", json_build_object('id', a.id, '_id', a.id, 'name', a.name, 'email', a.email) AS "assignedTo", json_build_object('id', c.id, '_id', c.id, 'name', c.name, 'email', c.email) AS "assignedBy" FROM inserted t JOIN users a ON a.id = t.assigned_to JOIN users c ON c.id = t.assigned_by`, [title, description, priority, assignedTo, req.user.id]);
+    return res.status(200).json({ success: true, message: "Task created successfully", data: rows[0] });
   } catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
+    return res.status(400).json({ success: false, message: err.message });
   }
 };
 
 exports.getTask = async (req, res) => {
   try {
-    let checkUser = req.user.role;
-    let getAllTasks;
-    if (checkUser === "admin") {
-      getAllTasks = await Task.find({ assignedBy: req.user._id })
-        .populate("assignedTo", "name email")
-        .populate("assignedBy", "name email");
-    } else {
-      getAllTasks = await Task.find({ assignedTo: req.user._id })
-        .populate("assignedTo", "name email")
-        .populate("assignedBy", "name email");
-    }
-    return res.status(200).json({
-      success: true,
-      data: getAllTasks,
-      message: "Tasks fetched successfully",
-    });
-  } catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
+    const [column, id] = taskScope(req.user);
+    const { rows } = await db.query(`SELECT ${taskSelect} ${taskJoins} WHERE ${column} = $1 ORDER BY t.created_at DESC`, [id]);
+    return res.status(200).json({ success: true, data: rows, message: "Tasks fetched successfully" });
+  } catch (err) { return res.status(500).json({ success: false, message: err.message }); }
 };
 
 exports.deleteTask = async (req, res) => {
   try {
-    const { id } = req.params;
-    
-    const deleteTask = await Task.findOneAndDelete({_id: id, assignedBy: req.user._id});
-    if (!deleteTask) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
-    return res.status(200).json({
-      success: true,
-      message: "Task deleted successfully",
-    });
-  } catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
+    const { rowCount } = await db.query("DELETE FROM tasks WHERE id = $1 AND assigned_by = $2", [req.params.id, req.user.id]);
+    if (!rowCount) return res.status(404).json({ success: false, message: "Task not found" });
+    return res.status(200).json({ success: true, message: "Task deleted successfully" });
+  } catch (err) { return res.status(400).json({ success: false, message: err.message }); }
 };
 
 exports.getAllTaskStats = async (req, res) => {
   try {
-    let totalTasks;
-    let totalPendingTasks;
-    let totalInProgressTasks;
-    let totalCompletedTasks;
-    if (req.user.role === "admin") {
-      [
-        totalTasks,
-        totalPendingTasks,
-        totalInProgressTasks,
-        totalCompletedTasks,
-      ] = await Promise.all([
-        Task.countDocuments({ assignedBy: req.user._id }),
-        Task.countDocuments({ assignedBy: req.user._id, status: "pending" }),
-        Task.countDocuments({ assignedBy: req.user._id, status: "in-progress" }),
-        Task.countDocuments({ assignedBy: req.user._id, status: "completed" }),
-      ]);
-    } else {
-      [
-        totalTasks,
-        totalPendingTasks,
-        totalInProgressTasks,
-        totalCompletedTasks,
-      ] = await Promise.all([
-        Task.countDocuments({ assignedTo: req.user._id }),
-        Task.countDocuments({ assignedTo: req.user._id, status: "pending" }),
-        Task.countDocuments({ assignedTo: req.user._id, status: "in-progress" }),
-        Task.countDocuments({ assignedTo: req.user._id, status: "completed" }),
-      ]);
-    }
-    return res.status(200).json({
-      success: true,
-      data: {
-        total: totalTasks,
-        pending: totalPendingTasks,
-        inProgress: totalInProgressTasks,
-        completed: totalCompletedTasks,
-        role: req.user.role,
-      },
-      message: "Task stats fetched successfully",
-    });
-  } catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
+    const [column, id] = taskScope(req.user);
+    const { rows } = await db.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'pending')::int AS pending, COUNT(*) FILTER (WHERE status = 'in-progress')::int AS "inProgress", COUNT(*) FILTER (WHERE status = 'completed')::int AS completed FROM tasks WHERE ${column.replace("t.", "")} = $1`, [id]);
+    return res.status(200).json({ success: true, data: { ...rows[0], role: req.user.role }, message: "Task stats fetched successfully" });
+  } catch (err) { return res.status(500).json({ success: false, message: err.message }); }
 };
 
 exports.lastFiveTasks = async (req, res) => {
   try {
-    const recentTasks = await Task.find({ assignedBy: req.user._id })
-      .sort({ createdAt: -1 })
-      .limit(5);
-
-    if (recentTasks.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "No recent tasks found",
-      });
-    }
-    return res.status(200).json({
-      success: true,
-      data: recentTasks,
-      message: "Recent tasks fetched successfully",
-    });
-  } catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
+    const [column, id] = taskScope(req.user);
+    const { rows } = await db.query(`SELECT ${taskSelect} ${taskJoins} WHERE ${column} = $1 ORDER BY t.created_at DESC LIMIT 5`, [id]);
+    return res.status(200).json({ success: true, data: rows, message: rows.length ? "Recent tasks fetched successfully" : "No recent tasks found" });
+  } catch (err) { return res.status(500).json({ success: false, message: err.message }); }
 };
 
 exports.getTasksByStatus = async (req, res) => {
+  const { status } = req.params;
+  if (!["pending", "in-progress", "completed"].includes(status)) return res.status(400).json({ success: false, message: "Invalid status value. Allowed values are 'pending', 'in-progress', or 'completed'." });
   try {
-    const { status } = req.params;
-    if (
-      status !== "pending" &&
-      status !== "in-progress" &&
-      status !== "completed"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Invalid status value. Allowed values are 'pending', 'in-progress', or 'completed'.",
-      });
-    }
-    const user = req.user;
-    let tasks;
-    if (user.role === "admin") {
-      tasks = await Task.find({ assignedBy: user._id, status: status });
-    } else {
-      tasks = await Task.find({ assignedTo: user._id, status: status });
-    }
-    return res.status(200).json({
-      success: true,
-      data: tasks,
-    });
-  } catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
+    const [column, id] = taskScope(req.user);
+    const { rows } = await db.query(`SELECT ${taskSelect} ${taskJoins} WHERE ${column} = $1 AND t.status = $2 ORDER BY t.created_at DESC`, [id, status]);
+    return res.status(200).json({ success: true, data: rows });
+  } catch (err) { return res.status(500).json({ success: false, message: err.message }); }
 };
 
 exports.getTasksByPriority = async (req, res) => {
+  const { priority } = req.params;
+  if (!["low", "medium", "high"].includes(priority)) return res.status(400).json({ success: false, message: "Invalid priority value. Allowed values are 'low', 'medium', or 'high'." });
   try {
-    const { priority } = req.params;
-    if (priority !== "low" && priority !== "medium" && priority !== "high") {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Invalid priority value. Allowed values are 'low', 'medium', or 'high'.",
-      });
-    }
-    const user = req.user;
-    let tasks;
-    if (user.role === "admin") {
-      tasks = await Task.find({ assignedBy: user._id, priority: priority });
-    }
-    else {
-      tasks = await Task.find({ assignedTo: user._id, priority: priority });
-    }
-    return res.status(200).json({
-      success: true,
-      data: tasks,
-    });
-  }
-  catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
+    const [column, id] = taskScope(req.user);
+    const { rows } = await db.query(`SELECT ${taskSelect} ${taskJoins} WHERE ${column} = $1 AND t.priority = $2 ORDER BY t.created_at DESC`, [id, priority]);
+    return res.status(200).json({ success: true, data: rows });
+  } catch (err) { return res.status(500).json({ success: false, message: err.message }); }
 };
 
 exports.updateTaskStatus = async (req, res) => {
+  const { status } = req.body;
+  if (!["pending", "in-progress", "completed"].includes(status)) return res.status(400).json({ success: false, message: "Invalid status value. Allowed values are 'pending', 'in-progress', or 'completed'." });
   try {
-    const { id } = req.params;
-    const { status } = req.body;
-    if(req.user.role !== "user") {
-      return res.status(403).json({
-        success: false,
-        message: "Only users can update task status",
-      });
-    }
-    if (status !== "pending" && status !== "in-progress" && status !== "completed") {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Invalid status value. Allowed values are 'pending', 'in-progress', or 'completed'.",
-      });
-    }
-    const task = await Task.findOne({ _id: id, assignedTo: req.user._id });
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
-    task.status = status;
-    await task.save();
-    return res.status(200).json({
-      success: true,
-      message: "Task status updated successfully",
-    });
-  }
-  catch (err) {
-    return res.status(404).json({
-      success: false,
-      message: err.message,
-    });
-  }
-}
+    const { rowCount } = await db.query("UPDATE tasks SET status = $1, updated_at = now() WHERE id = $2 AND assigned_to = $3", [status, req.params.id, req.user.id]);
+    if (!rowCount) return res.status(404).json({ success: false, message: "Task not found" });
+    return res.status(200).json({ success: true, message: "Task status updated successfully" });
+  } catch (err) { return res.status(400).json({ success: false, message: err.message }); }
+};

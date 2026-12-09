@@ -7,7 +7,6 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE: mongodb://host.docker.internal:27017/pulseWork
       PORT: 20000
       FRONTEND_ORIGIN: http://localhost:3000
 
