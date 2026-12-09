@@ -26,11 +26,15 @@ app.get("/", (req, res) => {
   });
 });
 
-const start = async () => {
-  await data.connect();
-  app.listen(process.env.PORT || 20000, () => console.log("APP is running"));
-};
-start().catch((err) => {
-  console.error("Server startup failed:", err);
-  process.exit(1);
-});
+if (require.main === module) {
+  const start = async () => {
+    await data.connect();
+    app.listen(process.env.PORT || 20000, () => console.log("APP is running"));
+  };
+  start().catch((err) => {
+    console.error("Server startup failed:", err);
+    process.exit(1);
+  });
+}
+
+module.exports = app;
